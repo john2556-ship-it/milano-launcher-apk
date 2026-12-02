@@ -45,6 +45,11 @@
   function candidates(pkg, name) {
     var ids = [], add = function (id) { if (id && ids.indexOf(id) < 0) ids.push(id); };
     apps.forEach(function (a) { if (a.pkg === pkg) add(a.pkg); });            // đã là mã app Samsung
+    // Thẻ YouTube: ưu tiên TizenTube (YouTube không quảng cáo) nếu TV đã cài, rồi tới TizenBrew
+    if (pkg === "com.google.android.youtube.tv" || norm(name) === "youtube") {
+      apps.forEach(function (a) { if (/tizentube/i.test(a.name)) add(a.pkg); });
+      apps.forEach(function (a) { if (/tizenbrew/i.test(a.name)) add(a.pkg); });
+    }
     (MAP[pkg] || []).forEach(add);
     var n = norm(name);
     if (n) {
