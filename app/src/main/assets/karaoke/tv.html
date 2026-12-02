@@ -652,6 +652,7 @@ document.addEventListener('keydown', e => {
 <script>
 (function () {
   if (/[?&]intro=1/.test(location.search)) return;       // màn chào đón lúc mở app: không tìm
+  if (location.protocol === 'https:') return;            // bản Cloudflare (TV Samsung): không quét mạng nhà
   const PORT = 5080;
   const box = document.getElementById('pcFound');
   let target = null, timer = null, stopped = false;
