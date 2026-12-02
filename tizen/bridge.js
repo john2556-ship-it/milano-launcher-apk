@@ -15,20 +15,17 @@
     .forEach(function (k) { try { tizen.tvinputdevice.registerKey(k); } catch (e) {} });
 
   // Danh sách app đã cài trên TV
-  // Nói chuyện với dịch vụ nền Milano Watcher (tự mở lại Milano như màn hình chính)
-  var WATCHER = "http://127.0.0.1:47791";
-  function watcher(path) {
-    try { var x = new XMLHttpRequest(); x.open("GET", WATCHER + path); x.timeout = 1500; x.send(); } catch (e) {}
-  }
-  function startWatcher() {
+  // Gửi tin cho dịch vụ nền Milano Watcher (tự mở lại Milano như màn hình chính); đồng thời khởi động nó nếu chưa chạy
+  function watcher(key, values) {
     try {
-      tizen.application.launchAppControl(new tizen.ApplicationControl("http://tizen.org/appcontrol/operation/service"),
+      var data = [new tizen.ApplicationControlData(key, values || ["1"])];
+      if (apps.length) data.push(new tizen.ApplicationControlData("apps", apps.map(function (a) { return a.pkg; })));
+      tizen.application.launchAppControl(
+        new tizen.ApplicationControl("http://tizen.org/appcontrol/operation/service", null, null, null, data),
         "MilanoLnch.Watcher", function () {}, function () {});
     } catch (e) {}
   }
-  startWatcher();
-  watcher("/home");
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) { startWatcher(); watcher("/home"); } });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) watcher("home"); });
 
   var apps = [];
   function loadApps() {
@@ -37,7 +34,7 @@
         apps = list.filter(function (a) { return a.show !== false && a.id !== me && a.name; })
           .map(function (a) { return { name: a.name, pkg: a.id }; })
           .sort(function (a, b) { return a.name.localeCompare(b.name); });
-        watcher("/apps?ids=" + encodeURIComponent(apps.map(function (a) { return a.pkg; }).join(",")));
+        watcher("home");
       }, function () {});
     } catch (e) {}
   }
@@ -94,7 +91,7 @@
   function launchFirst(ids, label) {
     if (!ids.length) { toast("Không tìm thấy " + (label || "app") + " trên TV Samsung này"); return; }
     try {
-      tizen.application.launch(ids[0], function () { watcher("/watch?id=" + encodeURIComponent(ids[0])); },
+      tizen.application.launch(ids[0], function () { watcher("launched", [ids[0]]); },
         function () { launchFirst(ids.slice(1), label); });
     } catch (e) { launchFirst(ids.slice(1), label); }
   }
@@ -140,7 +137,7 @@
   // Back ở màn hình chính của launcher: tạm tắt tự mở lại, ẩn app để xem TV / màn hình Samsung
   window.addEventListener("keydown", function (e) {
     if (e.keyCode === 10009 && !e.defaultPrevented) {
-      watcher("/leave");
+      watcher("leave");
       setTimeout(function () { try { tizen.application.getCurrentApplication().hide(); } catch (x) {} }, 150);
     }
   });

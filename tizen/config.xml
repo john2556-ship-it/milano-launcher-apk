@@ -6,7 +6,7 @@
     <content src="index.html"/>
     <tizen:app-control>
         <tizen:src name="index.html" reload="disable"/>
-        <tizen:operation name="http://tizen.org/appcontrol/operation/main"/>
+        <tizen:operation name="http://tizen.org/appcontrol/operation/default"/>
     </tizen:app-control>
     <tizen:service id="MilanoLnch.Watcher" on-boot="true" auto-restart="true">
         <tizen:content src="service.js"/>
@@ -17,6 +17,7 @@
     <tizen:allow-navigation>*</tizen:allow-navigation>
     <tizen:content-security-policy>default-src * 'unsafe-inline' 'unsafe-eval' data: blob:; img-src * data: blob:; media-src * data: blob:</tizen:content-security-policy>
     <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
+    <feature name="http://tizen.org/feature/web.service"/>
     <tizen:privilege name="http://tizen.org/privilege/internet"/>
     <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
     <tizen:privilege name="http://tizen.org/privilege/application.info"/>
@@ -25,5 +26,5 @@
     <tizen:privilege name="http://tizen.org/privilege/tv.window"/>
     <tizen:metadata key="http://samsung.com/tv/metadata/prelaunch.support" value="true"/>
     <tizen:profile name="tv-samsung"/>
-    <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="enable" encryption="disable" install-location="auto" hwkey-event="enable"/>
+    <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"/>
 </widget>
