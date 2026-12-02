@@ -885,11 +885,17 @@ function renderApps(){
   cfg.apps.forEach(function(a,i){
     var el=document.createElement("div");
     el.className="app focusable "+(a.color||"c-set"); el.tabIndex=0; el.dataset.app=i;
+    // TV Samsung: không có Hỏi AI và trang Cài đặt Android
+    if(window.MILANO_TIZEN && (a.action==="ai" || /android\.settings/.test(a.link||""))) el.style.display="none";
     var ic = ICONS[a.icon] || '<div class="letter">'+esc((a.name||"?").charAt(0).toUpperCase())+'</div>';
     el.innerHTML=ic+'<div class="name">'+esc(a.name)+'</div><div class="sub">'+esc(a.sub||"")+'</div>';
     appsEl.appendChild(el);
   });
   trackX=0; appsEl.style.transform="translateX(0)";
+}
+function firstApp(){
+  for(var i=0;i<appsEl.children.length;i++) if(appsEl.children[i].style.display!=="none") return appsEl.children[i];
+  return appsEl.children[0];
 }
 // Cuộn hàng thẻ khi có hơn 5 app
 function keepInRow(el){
@@ -922,7 +928,7 @@ function launch(i){
     try{
       var isAssist = a.action==="assist" || /VOICE_ASSIST|action\.ASSIST/.test(a.link||"");
       if(isAssist && M.openAssistant) ok = M.openAssistant();
-      if(!ok) ok = a.link ? M.openIntent(a.link) : (M.openApp(a.pkg) || M.openIntent(appLink(a)));
+      if(!ok) ok = a.link ? M.openIntent(a.link) : M.openAppNamed ? M.openAppNamed(a.pkg||"", a.name||"") : (M.openApp(a.pkg) || M.openIntent(appLink(a)));
     }catch(e){}
     if(!ok) toast("Chưa cài hoặc không mở được "+a.name, 4000);
     return;
@@ -1051,7 +1057,7 @@ document.addEventListener("keydown", function(e){
   }
   var t=document.activeElement, isText = t && t.tagName==="INPUT" && t.type==="text";
   // Phím Back / Escape
-  if(k==="Escape"||k==="GoBack"||k==="BrowserBack"||code===4||code===27||(k==="Backspace"&&!isText)){
+  if(k==="Escape"||k==="GoBack"||k==="BrowserBack"||code===4||code===27||code===10009||(k==="Backspace"&&!isText)){
     if($("settings").classList.contains("open")){ e.preventDefault(); closeSettings(); }
     else if($("infoCard").classList.contains("ai-mode")){ e.preventDefault(); aiClose(); }
     return;
@@ -1098,7 +1104,7 @@ function openSettings(){
 function closeSettings(){
   $("settings").classList.remove("open");
   var back = lastFocusBeforeSettings;
-  if(!back || !document.body.contains(back) || $("settings").contains(back)) back = appsEl.children[0];
+  if(!back || !document.body.contains(back) || $("settings").contains(back)) back = firstApp();
   setFocus(back);
 }
 function saveSettings(){
@@ -1197,7 +1203,7 @@ function aiClose(){
   stopRec(true); try{ window.speechSynthesis && speechSynthesis.cancel(); }catch(e){}
   try{ window.MilanoApp && MilanoApp.stopSpeak(); }catch(e){}
   $("infoCard").classList.remove("ai-mode"); $("aiAsk").classList.remove("on"); ai.state="idle";
-  if(current && $("infoCard").contains(current)) setFocus(appsEl.children[0]);
+  if(current && $("infoCard").contains(current)) setFocus(firstApp());
 }
 function aiAutoClose(){ clearTimeout(aiTimer); aiTimer=setTimeout(aiClose, 90000); }
 function startAsk(){
@@ -1427,7 +1433,7 @@ window.milanoHome = function(){
   setTimeout(syncPull, 300);   // bấm Home: kiểm tra cài đặt mới từ máy khác
   if($("settings").classList.contains("open")) closeSettings();
   if($("infoCard").classList.contains("ai-mode")) aiClose();
-  setFocus(appsEl.children[0]);
+  setFocus(firstApp());
 };
 window.milanoResume = function(){ lastFit=""; fit(); launchTok++; };
 
@@ -1449,7 +1455,7 @@ window.addEventListener("hashchange", askFromUrl);
 askFromUrl();
 
 /* Khởi động: chọn thẻ đầu tiên */
-setTimeout(function(){ setFocus(appsEl.children[0]); }, 50);
+setTimeout(function(){ setFocus(firstApp()); }, 50);
 })();
 </script>
 </body>

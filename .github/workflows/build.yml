@@ -41,6 +41,16 @@ jobs:
       - name: Đổi tên file
         run: cp app/build/outputs/apk/release/app-release.apk MilanoLauncher.apk
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Build app TV Samsung (Tizen .wgt)
+        run: |
+          cd cloud && npm install --no-audit --no-fund && cd ..
+          node tizen/build.mjs
+          cp tizen/dist/MilanoLauncher.wgt MilanoLauncher.wgt
+
       - uses: actions/upload-artifact@v4
         with:
           name: MilanoLauncher-1.0.${{ github.run_number }}
@@ -53,5 +63,8 @@ jobs:
           name: Milano Launcher 1.0.${{ github.run_number }}
           body: |
             Tải về: https://github.com/${{ github.repository }}/releases/latest/download/MilanoLauncher.apk
-          files: MilanoLauncher.apk
+            TV Samsung: https://github.com/${{ github.repository }}/releases/latest/download/MilanoLauncher.wgt
+          files: |
+            MilanoLauncher.apk
+            MilanoLauncher.wgt
           make_latest: true

@@ -322,7 +322,11 @@ const api = p => p + (p.includes('?') ? '&' : '?') + 't=' + encodeURIComponent(T
 function noToken() { $('noToken').classList.remove('hide'); hideSplash(); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-fetch(api('/api/info')).then(r => r.json()).then(i => { if (i.name) { $('appName').textContent = i.name; document.title = i.name; } }).catch(()=>{});
+fetch(api('/api/info')).then(r => r.json()).then(i => {
+  if (i.name) { $('appName').textContent = i.name; document.title = i.name; }
+  // Bản chạy trên Cloudflare (TV Samsung): chưa hỗ trợ gửi video intro riêng
+  if (i.cloud) { $('btnVidPick').parentNode.style.display = 'none'; $('vidResetRow').style.visibility = 'hidden'; }
+}).catch(()=>{});
 
 // ---- Gửi lệnh lên TV ----
 async function send(m) {

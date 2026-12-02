@@ -262,6 +262,12 @@
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Bản Cloudflare (TV Samsung): mã phòng nằm trong ?t= ; bản trong app Android thì không cần
+const ROOM = (location.search.match(/[?&]t=([\w-]+)/) || [])[1] || '';
+const tapi = p => ROOM ? p + (p.indexOf('?') >= 0 ? '&' : '?') + 't=' + ROOM : p;
+// Remote Samsung: đổi mã phím riêng của Tizen sang tên phím chuẩn
+const TZ_KEYS = { 10009: 'GoBack', 10252: 'MediaPlayPause', 415: 'MediaPlayPause', 19: 'MediaPlayPause', 417: 'MediaFastForward', 412: 'MediaRewind', 10233: 'MediaTrackNext', 10232: 'MediaTrackPrevious', 413: 'MediaStop' };
+const keyOf = e => TZ_KEYS[e.keyCode] || (e.key === 'MediaPlay' || e.key === 'MediaPause' ? 'MediaPlayPause' : e.key);
 let state = null, player = null, ytReady = false, started = false, loadedId = null;
 
 // Mã QR cho điện thoại (có token), vẽ ngay trên TV
@@ -271,7 +277,7 @@ function drawQr(url) {
   $('qrBig').innerHTML = svg; $('qrSmall').innerHTML = svg;
 }
 function loadInfo() {
-  fetch('/api/info').then(r => r.json()).then(i => {
+  fetch(tapi('/api/info')).then(r => r.json()).then(i => {
     $('idleUrl').textContent = i.remoteUrl.replace(/\?t=.*/, '');
     drawQr(i.remoteUrl);
   }).catch(() => setTimeout(loadInfo, 3000));
@@ -547,13 +553,13 @@ let tt;
 function toast(msg) { $('toast').textContent = msg; $('toast').classList.add('show'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('show'), 3500); }
 
 // ---------- Đồng bộ với máy chủ trong app (long-poll) ----------
-const send = m => fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) }).catch(() => {});
+const send = m => fetch(tapi('/api/cmd'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) }).catch(() => {});
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let since = -1;
 (async function poll() {
   while (true) {
     try {
-      const r = await fetch('/api/poll?role=tv&since=' + since, { cache: 'no-store' });
+      const r = await fetch(tapi('/api/poll?role=tv&since=' + since), { cache: 'no-store' });
       const j = await r.json();
       since = j.seq; state = j.state; gotState = true;
       setBrand(state.brand1 ?? 'MILANO', state.brand2 ?? 'KARAOKE');
@@ -607,7 +613,9 @@ function addFocused() {
 }
 
 document.addEventListener('keydown', e => {
-  const k = e.key;
+  const k = keyOf(e);
+  // TV Samsung: Back khi không mở bảng tìm kiếm thì về Milano Launcher
+  if (e.keyCode === 10009 && $('tvs').classList.contains('hide')) { e.preventDefault(); history.length > 1 ? history.back() : (location.href = 'about:blank'); return; }
   // OK: bỏ qua chào đón (bỏ qua lần bấm OK vừa dùng để bắt đầu, tránh lỡ tay bỏ qua intro)
   if (introPlaying || INTRO_ONLY) { if ((k === 'Enter' || k === ' ') && Date.now() - introAt > 1200) { e.preventDefault(); finishIntro(); } else if (k === 'Enter' || k === ' ') e.preventDefault(); return; }
   if (!started) { if (k === 'Enter' || k === ' ') { e.preventDefault(); begin(); } return; }
