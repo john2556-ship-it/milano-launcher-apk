@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Milano Launcher</string>
+    <string name="guard_label">Milano Launcher – Ghi đè Home</string>
+    <string name="guard_desc">Khi Google TV định hiện màn hình chính (bấm Home hoặc mới bật máy), tự mở Milano Launcher thay thế. Chỉ theo dõi việc đổi màn hình của launcher hệ thống, không đọc nội dung màn hình.</string>
 </resources>

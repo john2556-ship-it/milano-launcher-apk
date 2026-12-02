@@ -3,6 +3,9 @@ package com.milano.launcher;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.SharedPreferences;
+import android.provider.Settings;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -393,6 +396,33 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** Ghi đè Home đã bật chưa */
+        @JavascriptInterface
+        public boolean homeGuardOn() {
+            return HomeGuardService.isEnabled(MainActivity.this);
+        }
+
+        /** Mở trang Trợ năng để bật Ghi đè Home */
+        @JavascriptInterface
+        public void openHomeGuardSettings() {
+            runOnUiThread(MainActivity.this::openAccessibilitySettings);
+        }
+
+        /** Mở màn hình Google TV gốc: Ghi đè Home tạm nhường 5 phút */
+        @JavascriptInterface
+        public boolean openGoogleTV() {
+            getSharedPreferences(HomeGuardService.PREFS, MODE_PRIVATE).edit()
+                    .putLong(HomeGuardService.KEY_BYPASS_UNTIL, System.currentTimeMillis() + 5 * 60_000L).apply();
+            String[] pkgs = {"com.google.android.tungsten.setupwraith", "com.google.android.apps.tv.launcherx",
+                    "com.google.android.tvlauncher", "com.google.android.leanbacklauncher"};
+            for (String p : pkgs) {
+                Intent it = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                        .setPackage(p).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (start(it)) return true;
+            }
+            return false;
+        }
+
         @JavascriptInterface
         public String version() {
             return BuildConfig.VERSION_NAME;
@@ -465,6 +495,41 @@ public class MainActivity extends Activity {
             web.onResume();
             web.requestFocus();
             web.evaluateJavascript("window.milanoResume && window.milanoResume()", null);
+        }
+        maybeAskHomeGuard();
+    }
+
+    /* ---------------- Ghi đè Home: nhắc bật một lần ---------------- */
+
+    private boolean askedThisSession = false;
+
+    private void maybeAskHomeGuard() {
+        if (askedThisSession || HomeGuardService.isEnabled(this)) return;
+        SharedPreferences sp = getSharedPreferences(HomeGuardService.PREFS, MODE_PRIVATE);
+        int asked = sp.getInt("guard_asked", 0);
+        if (asked >= 3) return;                       // hỏi tối đa 3 lần, sau đó bật trong ⚙️ của launcher
+        askedThisSession = true;
+        sp.edit().putInt("guard_asked", asked + 1).apply();
+        handler.postDelayed(this::showHomeGuardDialog, 1500);
+    }
+
+    private void showHomeGuardDialog() {
+        if (isFinishing() || HomeGuardService.isEnabled(this)) return;
+        try {
+            new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle("Đặt Milano làm màn hình chính")
+                    .setMessage("Để bấm Home (hoặc vừa bật TV) là vào thẳng Milano Launcher, hãy bật một lần:\n\n"
+                            + "Accessibility → \"Milano Launcher – Ghi đè Home\" → Bật (On)")
+                    .setPositiveButton("Mở cài đặt", (d, w) -> openAccessibilitySettings())
+                    .setNegativeButton("Để sau", null)
+                    .show();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void openAccessibilitySettings() {
+        if (!start(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) {
+            start(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }
     }
 
