@@ -458,6 +458,25 @@ function esc(t){ return String(t||"").replace(/[&<>"']/g,function(c){return {"&"
 
 var DEFAULTS = {title:"Milano Nail Spa Elyson", bgUrl:BG_PRESETS[0].url, bgData:"", loc:"auto", unit:"F", sjcUrl:"", apps:null, aiUrl:"https://milano-ai.john2556.workers.dev", aiToken:"milano2026", aiSpeak:true, aiAdded:false, karaokeAdded:false, geminiRemoved:false};
 var cfg = load();
+// TV Samsung: hàng thẻ riêng (cfg.tzApps), không dùng chung với box Android (cfg.apps); các cài đặt khác vẫn đồng bộ chung
+var TZ = !!window.MILANO_TIZEN, androidApps = null;
+var TZ_DEFAULT = ["YouTube","Karaoke","Netflix","Prime Video","Disney+","Hulu","Max","Paramount+","Peacock","Apple TV","Pluto TV","Tubi","Spotify","Plex","Jellyfin"];
+function tizenDefaultApps(){ return TZ_DEFAULT.map(function(n){ return Object.assign({}, CATALOG.filter(function(c){return c.name===n;})[0]); }); }
+if(TZ){
+  androidApps = cfg.apps;
+  if(Array.isArray(cfg.tzApps) && cfg.tzApps.length) cfg.apps = cfg.tzApps;
+  else {
+    // Lần đầu: chỉ giữ Karaoke và các app TV Samsung này đã cài
+    cfg.apps = tizenDefaultApps();
+    var tzFirst = function(){
+      try{ cfg.apps = cfg.apps.filter(function(a){ return a.action==="karaoke" || MilanoApp.hasApp(a.pkg||"", a.name||""); }); }catch(e){}
+      storeLocal(); syncPush(); renderApps(); setFocus(firstApp());
+    };
+    if(window.MilanoApp && MilanoApp.appsReady && MilanoApp.appsReady()) setTimeout(tzFirst, 0);
+    else window.addEventListener("milano-apps", function once(){ window.removeEventListener("milano-apps", once); tzFirst(); });
+  }
+}
+function persistable(){ var o=Object.assign({},cfg); if(TZ){ o.tzApps=cfg.apps; o.apps=androidApps; } return o; }
 
 function load(){
   try{ var c = JSON.parse(localStorage.getItem("tvlauncher_cfg")||"{}");
@@ -485,7 +504,7 @@ function load(){
   catch(e){ return Object.assign({}, DEFAULTS, {apps:defaultApps()}); }
 }
 function storeLocal(){
-  try{ localStorage.setItem("tvlauncher_cfg", JSON.stringify(cfg)); return true; }
+  try{ localStorage.setItem("tvlauncher_cfg", JSON.stringify(persistable())); return true; }
   catch(e){ toast("Không lưu được (bộ nhớ đầy). Hãy dùng ảnh nhỏ hơn."); return false; }
 }
 // Lưu do người dùng bấm (Lưu, dời/thêm/xoá thẻ, khôi phục): lưu trong máy rồi gửi lên để các máy khác nhận theo
@@ -519,7 +538,7 @@ function syncPush(){
   },1200);
 }
 function doPush(url){
-    var now=Date.now(), data=Object.assign({},cfg); delete data.syncedAt;
+    var now=Date.now(), data=persistable(); delete data.syncedAt;
     fetch(url,{method:"POST",headers:{"Content-Type":"application/json","X-App-Token":cfg.aiToken||""},body:JSON.stringify({updated:now,cfg:data})})
     .then(function(r){ return r.json(); }).then(function(j){
       if(j.ok){ cfg.syncedAt=now; storeLocal(); syncShow("☁️ Đã đồng bộ lên các máy khác lúc "+new Date(now).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"})); }
@@ -1123,7 +1142,7 @@ function saveSettings(){
   }
 }
 function resetSettings(){
-  cfg=Object.assign({},DEFAULTS,{apps:defaultApps()}); save();
+  cfg=Object.assign({},DEFAULTS,{apps:TZ?tizenDefaultApps():defaultApps()}); save();
   renderApps(); applyTitle(); applyBg(); loadWeather(); toast("Đã khôi phục mặc định"); closeSettings();
 }
 // Tải ảnh từ máy: thu nhỏ về 1920px JPEG để vừa bộ nhớ localStorage

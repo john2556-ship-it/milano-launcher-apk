@@ -27,7 +27,7 @@
   }
   document.addEventListener("visibilitychange", function () { if (!document.hidden) watcher("home"); });
 
-  var apps = [];
+  var apps = [], appsReady = false;
   function loadApps() {
     try {
       tizen.application.getAppsInfo(function (list) {
@@ -35,6 +35,8 @@
           .map(function (a) { return { name: a.name, pkg: a.id }; })
           .sort(function (a, b) { return a.name.localeCompare(b.name); });
         watcher("home");
+        appsReady = true;
+        try { window.dispatchEvent(new Event("milano-apps")); } catch (e) {}
       }, function () {});
     } catch (e) {}
   }
@@ -121,6 +123,10 @@
   window.MilanoApp = {
     openApp: function (pkg) { return openNamed(pkg, ""); },
     openAppNamed: openNamed,
+    hasApp: function (pkg, name) {
+      return candidates(pkg, name).some(function (id) { return apps.some(function (a) { return a.pkg === id; }); });
+    },
+    appsReady: function () { return appsReady; },
     getApps: function () { return JSON.stringify(apps); },
     openIntent: function (link) {
       var m = /package=([\w.]+)/.exec(link || "");
