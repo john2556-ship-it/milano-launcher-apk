@@ -135,6 +135,44 @@
     reload: function () { location.reload(); }
   };
 
+  // Trình duyệt TV Samsung đời 2020 (Chromium 69) chưa hiểu "gap" trong flexbox: thêm khoảng cách bằng margin
+  var needGap = null;
+  function hasFlexGap() {
+    var t = document.createElement("div");
+    t.style.cssText = "display:flex;flex-direction:column;row-gap:1px;position:absolute;visibility:hidden";
+    t.appendChild(document.createElement("div")); t.appendChild(document.createElement("div"));
+    document.body.appendChild(t);
+    var ok = t.scrollHeight === 1; t.parentNode.removeChild(t);
+    return ok;
+  }
+  function flexGapFix() {
+    if (needGap === null) needGap = !hasFlexGap();
+    if (!needGap) return;
+    var els = document.querySelectorAll("*");
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i], cs = getComputedStyle(el);
+      if (cs.display.indexOf("flex") < 0) continue;
+      var rg = parseFloat(cs.rowGap) || 0, cg = parseFloat(cs.columnGap) || 0;
+      if (!rg && !cg) continue;
+      var col = cs.flexDirection.indexOf("column") === 0, kids = el.children, first = true;
+      for (var k = 0; k < kids.length; k++) {
+        var c = kids[k];
+        if (getComputedStyle(c).position === "absolute" || c.style.display === "none") continue;
+        if (!first) { if (col) c.style.marginTop = rg + "px"; else c.style.marginLeft = cg + "px"; }
+        first = false;
+      }
+    }
+  }
+  window.addEventListener("load", function () {
+    setTimeout(function () {
+      flexGapFix();
+      if (!needGap) return;
+      var gapTimer;   // khi trang vẽ lại (đổi bảng, thêm thẻ) thì chỉnh lại, tối đa 1 lần / 1,5 giây
+      new MutationObserver(function () { if (!gapTimer) gapTimer = setTimeout(function () { gapTimer = null; flexGapFix(); }, 1500); })
+        .observe(document.body, { childList: true, subtree: true });
+    }, 300);
+  });
+
   // Back ở màn hình chính của launcher: tạm tắt tự mở lại, ẩn app để xem TV / màn hình Samsung
   window.addEventListener("keydown", function (e) {
     if (e.keyCode === 10009 && !e.defaultPrevented) {
