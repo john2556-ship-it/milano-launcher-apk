@@ -16,6 +16,6 @@ let html = fs.readFileSync(path.join(HERE, "../app/src/main/assets/index.html"),
 html = html.replace(/<head>/i, '<head>\n<script src="bridge.js"></script>');   // cầu nối chạy trước launcher
 fs.writeFileSync(path.join(STAGE, "index.html"), legacy(html));
 for (const f of ["config.xml", "icon.png"]) fs.copyFileSync(path.join(HERE, f), path.join(STAGE, f));
-fs.writeFileSync(path.join(STAGE, "bridge.js"), fs.readFileSync(path.join(HERE, "bridge.js"), "utf8"));
+for (const f of ["bridge.js", "service.js"]) fs.copyFileSync(path.join(HERE, f), path.join(STAGE, f));
 execFileSync("zip", ["-q", "-r", "-X", OUT, "."], { cwd: STAGE });
 console.log("Đã tạo", OUT, (fs.statSync(OUT).size / 1024).toFixed(0) + " KB");
