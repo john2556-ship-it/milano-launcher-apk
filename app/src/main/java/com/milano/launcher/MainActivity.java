@@ -259,6 +259,62 @@ public class MainActivity extends Activity {
 
     /* ---------------- Mở app ---------------- */
 
+    // App YouTube ưu tiên: TizenTube (không quảng cáo) → SmartTube → YouTube gốc cho TV → YouTube
+    private static final String[] YT_APPS = {
+            "io.gh.reisxd.tizentube.cobalt", "com.teamsmart.videomanager.tv", "com.liskovsoft.smarttubetv.beta",
+            "com.liskovsoft.smarttubetv", "com.google.android.youtube.tv", "com.google.android.youtube"};
+
+    private String youTubeApp() {
+        PackageManager pm = getPackageManager();
+        for (String p : YT_APPS) {
+            try { pm.getPackageInfo(p, 0); return p; } catch (Exception ignored) { }
+        }
+        return "";
+    }
+
+    private static String enc(String s) {
+        try { return java.net.URLEncoder.encode(s, "UTF-8"); } catch (Exception e) { return s; }
+    }
+
+    private void viewIn(String pkg, String link) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(pkg)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {
+            try { openApp(pkg); } catch (Exception ignored) { }
+        }
+    }
+
+    /** Mã video thường đầu tiên trên trang tìm kiếm công khai của YouTube (bỏ quảng cáo / Shorts); null nếu lỗi. */
+    private static String firstVideoId(String q) {
+        java.net.HttpURLConnection c = null;
+        try {
+            c = (java.net.HttpURLConnection) new java.net.URL(
+                    "https://www.youtube.com/results?search_query=" + enc(q) + "&hl=vi&gl=VN").openConnection();
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(5000);
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36");
+            c.setRequestProperty("Accept-Language", "vi,en;q=0.8");
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            try (java.io.InputStream s = c.getInputStream()) {
+                byte[] b = new byte[16 * 1024];
+                int n;
+                while (out.size() < 3 * 1024 * 1024 && (n = s.read(b)) >= 0) out.write(b, 0, n);
+            }
+            String html = out.toString("UTF-8");
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("\"videoRenderer\":\\{\"videoId\":\"([A-Za-z0-9_-]{11})\"").matcher(html);
+            if (m.find()) return m.group(1);
+            m = java.util.regex.Pattern.compile("/watch\\?v=([A-Za-z0-9_-]{11})").matcher(html);
+            return m.find() ? m.group(1) : null;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
     private boolean openApp(String pkg) {
         if (pkg == null || pkg.isEmpty()) return false;
         PackageManager pm = getPackageManager();
@@ -421,6 +477,25 @@ public class MainActivity extends Activity {
                 if (start(it)) return true;
             }
             return false;
+        }
+
+        /**
+         * Lệnh giọng nói YouTube: mở TizenTube (hoặc SmartTube / YouTube) tìm [q]; play=true thì phát luôn video đầu tiên.
+         * Trả về tên gói đã dùng, "" nếu không có app YouTube nào.
+         */
+        @JavascriptInterface
+        public String openYouTube(final String q, final boolean play) {
+            final String app = youTubeApp();
+            if (app.isEmpty() || q == null) return "";
+            new Thread(() -> {
+                String id = play ? firstVideoId(q) : null;
+                final String search = "https://www.youtube.com/results?search_query=" + enc(q);
+                final String link = id != null ? "https://www.youtube.com/watch?v=" + id : search;
+                runOnUiThread(() -> viewIn(app, link));
+                // TizenTube mở nguội thì mất chữ tìm: gửi lại link tìm sau 5 giây (cách của TiviKit Map Voice)
+                if (id == null) handler.postDelayed(() -> viewIn(app, search), 5000);
+            }).start();
+            return app;
         }
 
         @JavascriptInterface

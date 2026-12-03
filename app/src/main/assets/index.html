@@ -1327,7 +1327,65 @@ function openByName(name){
   try{ if(window.MilanoApp && MilanoApp.openApp){ setTimeout(function(){ MilanoApp.openApp(hit.pkg); }, 400); return true; } }catch(e){}
   return false;
 }
+/* ===== Lệnh giọng nói: mở app, phim, nhạc / YouTube (TizenTube) ===== */
+var CMD_ALIAS = {
+  "phim":["CloudStream","Cloud Stream","Cloud","Phim"], "xem phim":["CloudStream","Cloud Stream","Cloud","Phim"],
+  "cloud":["CloudStream","Cloud Stream","Cloud"], "cloudstream":["CloudStream","Cloud Stream","Cloud"],
+  "youtube":["TizenTube","SmartTube","YouTube"], "yt":["TizenTube","SmartTube","YouTube"],
+  "karaoke":["Karaoke"], "hát karaoke":["Karaoke"]
+};
+function cmdNorm(t){
+  t=String(t||"").toLowerCase().replace(/[“”"!?.…,]+/g," ").replace(/\s+/g," ").trim();
+  t=t.replace(/^(hey|ok|okay|này)\s+(google|gemini|milano)\s*/,"").replace(/^(làm ơn|vui lòng|hãy|giúp (tôi|mình|em|anh)|cho (tôi|mình|em|anh))\s+/,"");
+  return t.replace(/\s+(giùm|giúp|dùm)( (tôi|mình|em|anh))?$/,"").replace(/\s+(đi|nha|nhé|với)$/,"").trim();
+}
+function openAlias(key){
+  var names=CMD_ALIAS[key]; if(!names) return "";
+  for(var i=0;i<names.length;i++) if(openByName(names[i])) return names[i];
+  return "";
+}
+function ytCmd(q, play){
+  var M=window.MilanoApp;
+  if(!(M && M.openYouTube)) return false;
+  var app=""; try{ app=M.openYouTube(q, !!play); }catch(e){}
+  return !!app;
+}
+// Trả về câu báo nếu đã làm lệnh, "" nếu không phải lệnh (để hỏi AI như thường)
+function runCmd(text){
+  var t=cmdNorm(text); if(!t) return "";
+  var m, onYT=/\s+(trên|bằng|trong|ở)\s+(youtube|tizentube|smarttube|yt)$/;
+  var yt=onYT.test(t); if(yt) t=t.replace(onYT,"").trim();
+  // "tìm (kiếm) … (trên YouTube)" → trang tìm kiếm
+  if((m=t.match(/^(tìm kiếm|tìm|kiếm|search)\s+(.+)$/)) && (yt || /^(nhạc|bài|ca khúc|video|clip|karaoke)\b/.test(m[2])))
+    return ytCmd(m[2], false) ? "🔎 Đang tìm “"+m[2]+"” trên YouTube…" : "";
+  var vm=t.match(/^(mở|phát|bật|chơi|cho nghe|cho xem|nghe|xem|play|open)\s+(.+)$/), verb=vm?vm[1]:"", rest=vm?vm[2]:t;
+  rest=rest.replace(/^(ứng dụng|app|ứng dụng app)\s+/,"");
+  // Phim → CloudStream
+  if(/^(phim|xem phim|cloud ?stream|cloud)$/.test(rest) && !yt){ var a=openAlias(rest.replace(/\s/g,"")==="cloudstream"?"cloudstream":rest==="cloud"?"cloud":"phim"); if(a) return "🎬 Đang mở "+a+"…"; }
+  if(!verb && !yt){                       // chỉ nói tên app: "Netflix", "Phim"
+    var a0=openAlias(rest); if(a0) return "📲 Đang mở "+a0+"…";
+    var exact=tvAppList().filter(function(x){ return x.name.toLowerCase()===rest; })[0];
+    if(exact && openByName(exact.name)) return "📲 Đang mở "+exact.name+"…";
+    return "";
+  }
+  if(!yt){
+    var a1=openAlias(rest); if(a1) return "📲 Đang mở "+a1+"…";
+    if(!/^(nhạc|bài|ca khúc|video|clip|kênh|phim)\b/.test(rest) && openByName(rest)) return "📲 Đang mở "+rest+"…";
+  }
+  // "mở / phát nhạc …", "mở … trên YouTube", "mở <thứ không phải app>" → phát video đầu tiên
+  if(/^(bài hát|bài|ca khúc)\s+/.test(rest)) rest=rest.replace(/^(bài hát|bài|ca khúc)\s+/,"");
+  if(/^(video|clip)\s+/.test(rest)) rest=rest.replace(/^(video|clip)\s+/,"");
+  if(rest && ytCmd(rest, true)) return "▶️ Đang phát “"+rest+"” trên YouTube…";
+  return "";
+}
+function cmdDone(q, msg){
+  ai.state="idle"; aiWave(""); aiStatus("");
+  $("aiQ").textContent = q ? "“"+q+"”" : ""; $("aiA").textContent=msg; $("aiSrc").textContent="";
+  try{ window.MilanoApp && MilanoApp.stopSpeak && MilanoApp.stopSpeak(); }catch(e){}
+  aiAutoClose();
+}
 function askServer(payload, shownQ){
+  if(payload.text){ var cm=runCmd(payload.text); if(cm){ aiOpen(); return cmdDone(payload.text, cm); } }
   ai.state="thinking"; aiOpen(); aiWave("think"); aiStatus("Đang tìm câu trả lời…");
   $("aiQ").textContent = shownQ ? "“"+shownQ+"”" : ""; $("aiA").textContent=""; $("aiSrc").textContent="";
   var tz="America/Chicago"; try{ tz=Intl.DateTimeFormat().resolvedOptions().timeZone||tz; }catch(e){}
@@ -1351,6 +1409,8 @@ function askServer(payload, shownQ){
       $("aiA").textContent="📲 Đang mở "+j.open+"…"; $("aiSrc").textContent="";
       ai.state="idle"; aiAutoClose(); return;
     }
+    // Câu nói là lệnh (mở app / phim / nhạc / tìm YouTube) → làm luôn, không đọc câu trả lời
+    if(j.question){ var cm=runCmd(j.question); if(cm) return cmdDone(j.question, cm); }
     if(j.question) $("aiQ").textContent="“"+j.question+"”";
     $("aiA").textContent=j.answer||"";
     $("aiSrc").textContent = (j.sources&&j.sources.length) ? "Nguồn: "+j.sources.join(" · ") : "";
